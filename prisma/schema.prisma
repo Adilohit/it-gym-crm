@@ -131,6 +131,8 @@ model StaffMember {
   workingHours String?
   createdAt    DateTime @default(now())
 
+  classes      Class[]
+
   @@unique([gymId, email])
 }
 
@@ -157,6 +159,8 @@ model Class {
   startTime    DateTime
   endTime      DateTime
   capacity     Int
+  trainerId    String?
+  trainer      StaffMember? @relation(fields: [trainerId], references: [id])
   createdAt    DateTime @default(now())
 
   bookings     Booking[]

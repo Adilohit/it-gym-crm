@@ -8,7 +8,7 @@ const updateClassSchema = z.object({
   description: z.string().optional().nullable(),
   startTime: z.string().datetime().optional(),
   endTime: z.string().datetime().optional(),
-  capacity: z.number().int().positive().optional(),
+  capacity: z.coerce.number().int().positive().optional(),
   trainerId: z.string().optional().nullable(),
 })
 
@@ -31,7 +31,7 @@ export async function GET(
     const { id } = await params
     const cls = await prisma.class.findFirst({
       where: { id, gymId },
-      include: { bookings: true },
+      include: { bookings: true, trainer: true },
     })
 
     if (!cls) {
@@ -65,7 +65,17 @@ export async function PUT(
       return NextResponse.json({ error: 'Class not found' }, { status: 404 })
     }
 
-    const updateData = { ...parsed.data }
+    const updateData: any = { ...parsed.data }
+    if (parsed.data.startTime) {
+      updateData.startTime = new Date(parsed.data.startTime)
+    }
+    if (parsed.data.endTime) {
+      updateData.endTime = new Date(parsed.data.endTime)
+    }
+
+    if (parsed.data.trainerId !== undefined) {
+      updateData.trainerId = parsed.data.trainerId === '' || parsed.data.trainerId === null ? null : parsed.data.trainerId
+    }
 
     const updated = await prisma.class.update({
       where: { id },

@@ -32,6 +32,8 @@ export interface Class {
   startTime: Date | string
   endTime: Date | string
   capacity: number
+  trainerId?: string | null
+  trainer?: StaffMember | null
   createdAt?: Date | string
 }
 

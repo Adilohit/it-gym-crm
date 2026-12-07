@@ -53,6 +53,8 @@ export default function MembersPage() {
   const [members, setMembers] = useState<Member[]>([])
   const [filtered, setFiltered] = useState<Member[]>([])
   const [search, setSearch] = useState('')
+  const [statusFilter, setStatusFilter] = useState('')
+  const [typeFilter, setTypeFilter] = useState('')
   const [loading, setLoading] = useState(true)
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -86,6 +88,20 @@ export default function MembersPage() {
   useEffect(() => {
     fetchMembers()
   }, [])
+
+  useEffect(() => {
+    const filteredMembers = members.filter(member => {
+      const matchesSearch = !search ||
+        member.name.toLowerCase().includes(search.toLowerCase()) ||
+        member.email.toLowerCase().includes(search.toLowerCase()) ||
+        member.phone.toLowerCase().includes(search.toLowerCase());
+      const matchesStatus = !statusFilter || statusFilter === 'ALL' || member.membershipStatus === statusFilter;
+      const matchesType = !typeFilter || typeFilter === 'ALL' || member.membershipType === typeFilter;
+      return matchesSearch && matchesStatus && matchesType;
+    });
+
+    setFiltered(filteredMembers);
+  }, [search, statusFilter, typeFilter])
 
   const onSubmit = async (data: MemberForm) => {
     setSubmitting(true)
@@ -152,19 +168,44 @@ export default function MembersPage() {
           <p className="text-gray-500">{members.length} total members</p>
         </div>
         <div className="flex items-center gap-3">
-          <Input
-            placeholder="Search members..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-64"
-          />
-          <Button variant="outline" className="gap-2">
-            <Filter className="h-4 w-4" />
-            Filter
-          </Button>
-          <Dialog open={isDialogOpen} onOpenChange={(open) => {
-            if (!open) { setEditingId(null); reset(); }}
-          }>
+          <div className="flex items-center gap-2">
+            <Input
+              placeholder="Search members..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-48"
+            />
+            <Select
+              value={statusFilter}
+              onValueChange={setStatusFilter}
+            >
+              <SelectTrigger className="w-[150px]">
+                <SelectValue placeholder="All Status" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">All Status</SelectItem>
+                <SelectItem value="ACTIVE">Active</SelectItem>
+                <SelectItem value="EXPIRED">Expired</SelectItem>
+                <SelectItem value="PAUSED">Paused</SelectItem>
+                <SelectItem value="CANCELLED">Cancelled</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select
+              value={typeFilter}
+              onValueChange={setTypeFilter}
+            >
+              <SelectTrigger className="w-[150px]">
+                <SelectValue placeholder="All Types" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">All Types</SelectItem>
+                <SelectItem value="Monthly">Monthly</SelectItem>
+                <SelectItem value="Quarterly">Quarterly</SelectItem>
+                <SelectItem value="Annual">Annual</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
             <Button
             className="gap-2"
             onClick={() => { setEditingId(null); reset(); setIsDialogOpen(true); }}

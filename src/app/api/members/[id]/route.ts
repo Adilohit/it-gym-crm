@@ -8,8 +8,8 @@ const updateMemberSchema = z.object({
   email: z.string().email().optional(),
   phone: z.string().min(10).optional(),
   membershipType: z.string().min(1).optional(),
-  membershipStartDate: z.string().datetime().optional(),
-  membershipExpiryDate: z.string().datetime().optional(),
+  membershipStartDate: z.string().min(1).optional(),
+  membershipExpiryDate: z.string().min(1).optional(),
   membershipStatus: z.enum(['ACTIVE', 'EXPIRED', 'PAUSED', 'CANCELLED']).optional(),
   paymentStatus: z.string().optional(),
   trainerId: z.string().optional().nullable(),
@@ -68,7 +68,14 @@ export async function PUT(
       return NextResponse.json({ error: 'Member not found' }, { status: 404 })
     }
 
-    const updateData = { ...parsed.data }
+    const updateData: any = { ...parsed.data }
+
+    if (parsed.data.membershipStartDate) {
+      updateData.membershipStartDate = new Date(parsed.data.membershipStartDate)
+    }
+    if (parsed.data.membershipExpiryDate) {
+      updateData.membershipExpiryDate = new Date(parsed.data.membershipExpiryDate)
+    }
 
     const updated = await prisma.gymMember.update({
       where: { id },

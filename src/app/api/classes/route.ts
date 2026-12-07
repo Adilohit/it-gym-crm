@@ -6,9 +6,13 @@ import { z } from 'zod'
 const classSchema = z.object({
   name: z.string().min(2),
   description: z.string().optional().nullable(),
-  startTime: z.string().datetime(),
-  endTime: z.string().datetime(),
-  capacity: z.number().int().positive(),
+  startTime: z.string().refine((val) => !isNaN(new Date(val).getTime()), {
+    message: 'Invalid start date/time',
+  }),
+  endTime: z.string().refine((val) => !isNaN(new Date(val).getTime()), {
+    message: 'Invalid end date/time',
+  }),
+  capacity: z.coerce.number().int().positive(),
   trainerId: z.string().optional().nullable(),
 })
 
@@ -28,7 +32,7 @@ export async function GET(request: NextRequest) {
     const classes = await prisma.class.findMany({
       where: { gymId },
       orderBy: { startTime: 'asc' },
-      include: { bookings: true },
+      include: { bookings: true, trainer: true },
     })
 
     return NextResponse.json({ classes })
@@ -46,15 +50,19 @@ export async function POST(request: NextRequest) {
     const body = await request.json()
     const parsed = classSchema.safeParse(body)
     if (!parsed.success) {
+      console.log('Class validation error:', JSON.stringify(parsed.error.flatten()))
       return NextResponse.json({ error: 'Invalid input', details: parsed.error.flatten() }, { status: 400 })
     }
 
     const cls = await prisma.class.create({
       data: {
-        ...parsed.data,
-        gymId,
+        name: parsed.data.name,
+        description: parsed.data.description,
         startTime: new Date(parsed.data.startTime),
         endTime: new Date(parsed.data.endTime),
+        capacity: parsed.data.capacity ? Number(parsed.data.capacity) : 0,
+        gymId,
+        trainerId: parsed.data.trainerId && parsed.data.trainerId !== '' ? parsed.data.trainerId : null,
       },
     })
 
