@@ -1,0 +1,259 @@
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  SUPER_ADMIN
+  GYM_OWNER
+  GYM_MANAGER
+  TRAINER
+  RECEPTIONIST
+}
+
+enum MembershipStatus {
+  ACTIVE
+  EXPIRED
+  PAUSED
+  CANCELLED
+}
+
+enum SubscriptionStatus {
+  TRIAL_ACTIVE
+  TRIAL_EXPIRED
+  ACTIVE
+  PAYMENT_PENDING
+  PAST_DUE
+  CANCELLED
+  SUSPENDED
+}
+
+enum BookingStatus {
+  CONFIRMED
+  CANCELLED
+  WAITLISTED
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+model Gym {
+  id           String              @id @default(cuid())
+  name         String
+  ownerId      String
+  plan         String              @default("starter")
+  planPrice    Float               @default(0)
+  trialStartDate DateTime?
+  trialEndDate   DateTime?
+  trialDaysRemaining Int         @default(14)
+  subscriptionStatus SubscriptionStatus @default(TRIAL_ACTIVE)
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+
+  users              UserAccount[]
+  members            GymMember[]
+  staff              StaffMember[]
+  classes            Class[]
+  bookings           Booking[]
+  attendanceHistory  AttendanceHistory[]
+  subscriptions      Subscription[]
+  payments           Payment[]
+  notifications      Notification[]
+  auditLogs          AuditLog[]
+  membershipRenewals MembershipRenewal[]
+  membershipPlans    MembershipPlan[]
+}
+
+model UserAccount {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  role         Role     @default(GYM_OWNER)
+  gymId        String?
+  gym          Gym?     @relation(fields: [gymId], references: [id])
+  emailVerified Boolean @default(false)
+  emailVerificationToken String?
+  resetPasswordToken String?
+  resetPasswordExpiry DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  auditLogs    AuditLog[]
+}
+
+model GymMember {
+  id           String   @id @default(cuid())
+  gymId        String
+  gym          Gym      @relation(fields: [gymId], references: [id])
+  name         String
+  profilePicture String?
+  phone        String
+  email        String
+  dob          DateTime?
+  gender       String?
+  address      String?
+  emergencyContact String?
+  registrationDate DateTime @default(now())
+  membershipType String
+  membershipStartDate DateTime
+  membershipExpiryDate DateTime
+  membershipStatus MembershipStatus @default(ACTIVE)
+  paymentStatus String
+  trainerId      String?
+  notes        String?
+
+  attendanceHistory AttendanceHistory[]
+  bookings          Booking[]
+  subscriptions     Subscription[]
+  payments          Payment[]
+  membershipRenewals MembershipRenewal[]
+
+  @@unique([gymId, email])
+}
+
+model StaffMember {
+  id           String   @id @default(cuid())
+  gymId        String
+  gym          Gym      @relation(fields: [gymId], references: [id])
+  name         String
+  email        String
+  phone        String
+  role         Role     @default(RECEPTIONIST)
+  workingHours String?
+  createdAt    DateTime @default(now())
+
+  classes      Class[]
+
+  @@unique([gymId, email])
+}
+
+model MembershipPlan {
+  id           String   @id @default(cuid())
+  gymId        String
+  gym          Gym      @relation(fields: [gymId], references: [id])
+  planName     String
+  duration     String
+  price        Float
+  description  String?
+  accessPermissions String?
+  numberOfSessions Int?
+  status       String   @default("active")
+  createdAt    DateTime @default(now())
+}
+
+model Class {
+  id           String   @id @default(cuid())
+  gymId        String
+  gym          Gym      @relation(fields: [gymId], references: [id])
+  name         String
+  description  String?
+  startTime    DateTime
+  endTime      DateTime
+  capacity     Int
+  trainerId    String?
+  trainer      StaffMember? @relation(fields: [trainerId], references: [id])
+  createdAt    DateTime @default(now())
+
+  bookings     Booking[]
+}
+
+model Booking {
+  id           String   @id @default(cuid())
+  gymId        String
+  gym          Gym      @relation(fields: [gymId], references: [id])
+  classId      String
+  class        Class    @relation(fields: [classId], references: [id])
+  gymMemberId  String
+  gymMember    GymMember @relation(fields: [gymMemberId], references: [id])
+  status       BookingStatus @default(CONFIRMED)
+  cancellationReason String?
+  cancelledAt  DateTime?
+  createdAt    DateTime @default(now())
+
+  @@unique([classId, gymMemberId])
+}
+
+model AttendanceHistory {
+  id           String   @id @default(cuid())
+  gymId        String
+  gym          Gym      @relation(fields: [gymId], references: [id])
+  gymMemberId  String
+  gymMember    GymMember @relation(fields: [gymMemberId], references: [id])
+  checkIn      DateTime
+  checkOut     DateTime?
+  createdAt    DateTime @default(now())
+
+  @@unique([gymMemberId, checkIn])
+}
+
+model Subscription {
+  id           String   @id @default(cuid())
+  gymId        String
+  gym          Gym      @relation(fields: [gymId], references: [id])
+  gymMemberId  String
+  gymMember    GymMember @relation(fields: [gymMemberId], references: [id])
+  plan         String   @default("starter")
+  planPrice    Float    @default(0)
+  startDate    DateTime   @default(now())
+  endDate      DateTime
+  status       SubscriptionStatus @default(TRIAL_ACTIVE)
+  renewalDate  DateTime
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Payment {
+  id           String   @id @default(cuid())
+  gymId        String
+  gym          Gym      @relation(fields: [gymId], references: [id])
+  gymMemberId  String
+  gymMember    GymMember @relation(fields: [gymMemberId], references: [id])
+  amount       Float
+  paymentMethod String
+  status       PaymentStatus @default(PENDING)
+  transactionDate DateTime @default(now())
+}
+
+model Notification {
+  id           String   @id @default(cuid())
+  gymId        String
+  gym          Gym      @relation(fields: [gymId], references: [id])
+  title        String
+  message      String
+  type         String
+  isRead       Boolean  @default(false)
+  createdAt    DateTime @default(now())
+}
+
+model AuditLog {
+  id           String   @id @default(cuid())
+  gymId        String
+  gym          Gym      @relation(fields: [gymId], references: [id])
+  userAccountId String?
+  userAccount  UserAccount? @relation(fields: [userAccountId], references: [id])
+  action       String
+  resourceType String
+  resourceId   String
+  details      String?
+  createdAt    DateTime @default(now())
+}
+
+model MembershipRenewal {
+  id           String   @id @default(cuid())
+  gymId        String
+  gym          Gym      @relation(fields: [gymId], references: [id])
+  gymMemberId  String
+  gymMember    GymMember @relation(fields: [gymMemberId], references: [id])
+  oldExpiryDate DateTime
+  newExpiryDate DateTime
+  renewedAt    DateTime @default(now())
+}
